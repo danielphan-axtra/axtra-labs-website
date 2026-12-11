@@ -79,7 +79,8 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: "/assets/img/favicon.png",
+    icon: [{ url: "/assets/img/favicon.png?v=2", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/assets/img/apple-touch-icon.png", sizes: "180x180" }],
   },
 };
 

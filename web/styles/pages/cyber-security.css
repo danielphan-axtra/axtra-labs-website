@@ -28,7 +28,7 @@ img{max-width:100%;display:block;}
 .page-hero h1{font-size:64px;color:#fff;margin-bottom:16px;}
 .page-hero p{display:none;}
 .page-hero .sn{display:none;}
-.page-hero h1{margin-bottom:0;}
+.page-hero .photo img { object-position: center center !important; }
 .breadcrumb{padding:16px 0;font-size:15.5px;color:var(--slate);font-weight:500;border-bottom:1px solid var(--line);}
 .breadcrumb a{color:var(--slate);}
 .breadcrumb a:hover{color:var(--navy);}
@@ -90,26 +90,18 @@ section{padding:64px 0;}
 @media (max-width:900px){.framework-layout{grid-template-columns:1fr;}
 .framework-photo{height:260px;position:static;}
 }
-.framework-zigzag{display:flex;flex-direction:column;gap:0;position:relative;padding:8px 0;}
-.framework-zigzag::before{content:'';position:absolute;left:50%;top:40px;bottom:40px;width:2px;background:linear-gradient(180deg,var(--line) 0%,var(--ochre) 50%,var(--line) 100%);transform:translateX(-50%);}
-.zig-step{display:grid;grid-template-columns:1fr 56px 1fr;gap:28px;align-items:center;padding:20px 0;}
-.zig-step .zig-content{padding:28px 30px;border:1px solid var(--line);border-radius:16px;background:#fff;transition:all .3s ease;}
-.zig-step .zig-content:hover{border-color:var(--navy);transform:translateY(-4px);box-shadow:0 16px 32px rgba(15,24,48,0.08);}
-.zig-step .zig-content h4{font-size:22px;margin-bottom:8px;letter-spacing:-0.01em;}
-.zig-step .zig-content p{font-size:15.5px;color:var(--slate);line-height:1.55;font-weight:400;}
-.zig-step .zig-empty{visibility:hidden;}
-.zig-dot{width:56px;height:56px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:15px;position:relative;z-index:2;margin:0 auto;box-shadow:0 0 0 8px #fff;transition:all .3s ease;}
-.zig-step:hover .zig-dot{background:var(--ochre);transform:scale(1.08);}
-.zig-step:nth-child(even) .zig-content:first-child{visibility:hidden;height:0;padding:0;border:none;}
-.zig-step:nth-child(even) .zig-content:last-child{grid-column:3;}
-@media (max-width:900px){
-    .framework-zigzag::before{left:28px;transform:none;}
-.zig-step{grid-template-columns:56px 1fr;gap:20px;}
-.zig-step .zig-empty{display:none;}
-.zig-step .zig-content:first-child{display:none;}
-.zig-step:nth-child(even) .zig-content:first-child{display:none;}
-.zig-step .zig-content,.zig-step:nth-child(even) .zig-content:last-child{grid-column:2;}
-.zig-dot{grid-column:1;grid-row:1;}
+.framework-devops{background:var(--navy-dark);border-radius:20px;padding:48px 36px;color:#fff;overflow:hidden;position:relative;}
+.framework-devops::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 80% 20%,rgba(255,107,74,0.15) 0%,transparent 55%);pointer-events:none;}
+.devops-track{display:flex;align-items:flex-start;gap:0;position:relative;z-index:1;}
+.devops-track::before{content:'';position:absolute;top:24px;left:48px;right:48px;height:2px;background:linear-gradient(90deg,rgba(255,255,255,0.1) 0%,rgba(255,107,74,0.5) 50%,rgba(255,255,255,0.1) 100%);}
+.devops-node{flex:1;text-align:center;padding:0 10px;transition:transform .25s ease;}
+.devops-node:hover{transform:translateY(-4px);}
+.devops-node .dn-circle{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,0.08);border:2px solid rgba(255,255,255,0.25);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:#fff;transition:all .3s ease;position:relative;z-index:2;}
+.devops-node:hover .dn-circle{background:var(--ochre);border-color:var(--ochre);box-shadow:0 0 0 8px rgba(255,107,74,0.2);}
+.devops-node h4{font-size:17px;color:#fff;margin-bottom:8px;font-weight:800;}
+.devops-node p{font-size:13.5px;color:#8FA6C4;line-height:1.55;font-weight:400;}
+@media (max-width:900px){.devops-track{flex-direction:column;gap:24px;}
+.devops-track::before{display:none;}
 }
 .why-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
 .why-card{padding:26px 0 26px 20px;border-bottom:1px solid var(--line);border-left:3px solid transparent;transition:border-color .3s ease, padding-left .3s ease, background .3s ease;}

@@ -25,7 +25,7 @@ export const NAV: NavItem[] = [
       { href: "/embedded-software", title: "Embedded Software Engineering", sub: "Firmware, RTOS, embedded Linux" },
       { href: "/ai-robotics", title: "AI for Robotics", sub: "Perception, navigation, edge AI" },
       { href: "/devops", title: "DevOps", sub: "CI/CD, Kubernetes, MLOps" },
-      { href: "/ai-software-development", title: "AI-Software Development", sub: "Full-stack, AI-native products" },
+      { href: "/cyber-security", title: "Cyber Security", sub: "App, cloud and AI security" },
     ],
     foot: { note: "6 services, one team", href: "/services", label: "View all services →" },
   },
@@ -42,7 +42,7 @@ export const NAV: NavItem[] = [
     ],
     foot: { note: "5 agent solutions", href: "/voice-ai-agent", label: "Explore Voice AI →" },
   },
-  { type: "link", href: "/ai-robotics", label: "AI for Robotics" },
+  { type: "link", href: "/cyber-security", label: "Cyber Security" },
   {
     type: "dropdown",
     label: "Industries",
@@ -80,7 +80,7 @@ export const FOOTER = {
     { href: "/embedded-software", label: "Embedded Software Engineering" },
     { href: "/ai-robotics", label: "AI for Robotics" },
     { href: "/devops", label: "DevOps" },
-    { href: "/ai-software-development", label: "AI-Software Development" },
+    { href: "/cyber-security", label: "Cyber Security" },
   ],
   industries: [
     { href: "/manufacturing", label: "Manufacturing" },

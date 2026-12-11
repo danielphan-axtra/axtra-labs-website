@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -12,15 +12,14 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0B2A4A",
     icons: [
       {
-        src: "/assets/img/favicon.png",
+        src: "/assets/img/favicon.png?v=2",
         sizes: "32x32",
         type: "image/png",
       },
       {
-        src: SITE_OG_IMAGE,
-        sizes: "1200x630",
-        type: "image/jpeg",
-        purpose: "any",
+        src: "/assets/img/favicon-192.png",
+        sizes: "192x192",
+        type: "image/png",
       },
     ],
   };

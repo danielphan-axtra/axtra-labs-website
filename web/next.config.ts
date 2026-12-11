@@ -36,6 +36,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/case-studies", destination: "/case-study", statusCode: 301 },
+      { source: "/ai-software-development", destination: "/cyber-security", permanent: true },
     ];
   },
   poweredByHeader: false,

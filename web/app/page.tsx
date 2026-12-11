@@ -26,7 +26,7 @@ export default function HomePage() {
             <a href="/ai-services" className="hero-pill">AI Services <span>→</span></a>
             <a href="/data-bi" className="hero-pill">Data &amp; BI <span>→</span></a>
             <a href="/embedded-software" className="hero-pill">Embedded Software <span>→</span></a>
-            <a href="/ai-robotics" className="hero-pill">AI for Robotics <span>→</span></a>
+            <a href="/cyber-security" className="hero-pill">Cyber Security <span>→</span></a>
           </div>
         </div>
       </section>
@@ -36,7 +36,7 @@ export default function HomePage() {
         <div className="wrap">
           <div className="section-head reveal">
             <h2>Six services, one team</h2>
-            <p>Gen AI, data, embedded, robotics, DevOps and full-stack — one delivery team across every engagement.</p>
+            <p>Gen AI, data, embedded, robotics, DevOps and cyber security — one delivery team across every engagement.</p>
           </div>
 
           <div className="svc-grid">
@@ -85,11 +85,11 @@ export default function HomePage() {
               </div>
             </a>
 
-            <a href="/ai-software-development" className="svc-card long reveal">
-              <div className="svc-bg"><img src="https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=1000&h=700&dpr=1" alt="Software engineers collaborating" loading="lazy" decoding="async" /></div>
+            <a href="/cyber-security" className="svc-card long reveal">
+              <div className="svc-bg"><img src="/assets/img/services/cyber-security.jpg" alt="Cyber security" loading="lazy" decoding="async" /></div>
               <div className="svc-content">
-                <h3>AI-Software Development</h3>
-                <p>Full-stack teams who ship AI-native products — not bolt AI on later.</p>
+                <h3>Cyber Security</h3>
+                <p>Application, cloud and AI security — assessments, hardening and detection for production systems.</p>
                 <span className="svc-link">Explore <span>→</span></span>
               </div>
             </a>

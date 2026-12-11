@@ -32,6 +32,7 @@ export default function JsonLd() {
       "Robotics AI",
       "DevOps",
       "MLOps",
+      "Cyber security",
     ],
     address: OFFICES.map((o) => ({
       "@type": "PostalAddress",
@@ -78,7 +79,7 @@ export default function JsonLd() {
       "Embedded Software Engineering",
       "AI for Robotics",
       "DevOps",
-      "AI-Software Development",
+      "Cyber Security",
     ],
   };
 

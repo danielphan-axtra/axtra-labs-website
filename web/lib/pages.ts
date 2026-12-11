@@ -58,12 +58,12 @@ export const PAGES: PageEntry[] = [
       "DevOps and MLOps services: CI/CD, Kubernetes, infrastructure as code and observability so teams ship AI products faster on automated, reliable platforms.",
   },
   {
-    slug: "ai-software-development",
+    slug: "cyber-security",
     kind: "service",
-    title: "AI-Software Development",
-    seoTitle: "AI-Native Software Development",
+    title: "Cyber Security",
+    seoTitle: "Cyber Security: App, Cloud & AI Security",
     description:
-      "AI-native software development: full-stack product teams that build web and mobile products where AI is core to the experience, architecture and delivery.",
+      "Cyber security for the systems we build: application security, cloud hardening, detection and response, and AI security against prompt injection and data leakage.",
   },
 
   // AI agent solutions
@@ -543,7 +543,7 @@ export const PAGES: PageEntry[] = [
     title: "Services",
     seoTitle: "Software Engineering Services: AI, Data, Embedded",
     description:
-      "Explore Axtra Labs services: AI Services, Data & BI, Embedded Software, AI for Robotics, DevOps, and AI-Software Development — one delivery team.",
+      "Explore Axtra Labs services: AI Services, Data & BI, Embedded Software, AI for Robotics, DevOps, and Cyber Security — one delivery team.",
   },
   {
     slug: "about",

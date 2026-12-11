@@ -10,7 +10,7 @@ const COMPANY_FACTS = `## Key facts
 - Company: ${SITE_NAME}, an AI-augmented software engineering company
 - Delivery: engineering teams in Vietnam (Hanoi), working with clients worldwide
 - Offices: ${offices}
-- Focus: Gen AI applications and AI agents, RAG, LLM fine-tuning, data engineering and BI, embedded software, AI for robotics, DevOps/MLOps, AI-native product development
+- Focus: Gen AI applications and AI agents, RAG, LLM fine-tuning, data engineering and BI, embedded software, AI for robotics, DevOps/MLOps, cyber security for applications, cloud and AI systems
 - Credentials: joint R&D with PTIT (Posts and Telecommunications Institute of Technology); in-house NVIDIA Ambassadors for CUDA / TensorRT / GPU systems; Qualcomm Challenge recognition for applied edge AI
 - Engagement: discovery, proof of concept, production delivery, and dedicated engineering teams
 - Contact: ${SITE_EMAIL} or ${SITE_URL}/contact (an engineer replies within one business day)
