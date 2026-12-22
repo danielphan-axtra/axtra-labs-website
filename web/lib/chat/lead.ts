@@ -1,9 +1,20 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import nodemailer from "nodemailer";
-import { CONTACT_EMAIL } from "./config";
+import {
+  EMAIL_OK,
+  clearMockOutbox as clearSharedOutbox,
+  getMockOutbox,
+  headerHasInjection,
+  headerSafe,
+  isMailConfigured,
+  isMailMock,
+  mailDestination,
+  MAIL_FROM_NAME,
+  sendSmtpMail,
+  type OutboundMail,
+} from "../smtp";
 import { extractLeadContact, type LeadContact } from "./contact";
-import { hasLeadSmtpCredentials, readLeadSmtpPassword, readLeadSmtpUser } from "./secrets";
+import { readLeadSmtpUser } from "./secrets";
 import { assertServerOnly } from "./server-guard";
 
 assertServerOnly("lib/chat/lead");
@@ -11,7 +22,7 @@ assertServerOnly("lib/chat/lead");
 export const LEAD_TRANSCRIPT_TURN_CAP = 40;
 export const LEAD_TURN_CHAR_CAP = 2000;
 export const LEAD_BODY_CHAR_CAP = 16000;
-export const LEAD_FROM_NAME = "Axtra Labs Website";
+export const LEAD_FROM_NAME = MAIL_FROM_NAME;
 
 export type TranscriptTurn = { role: "user" | "assistant"; text: string };
 
@@ -23,25 +34,10 @@ export type LeadRecord = {
   receivedAt: Date;
 };
 
-export type LeadMail = {
-  to: string;
-  from: string;
-  replyTo?: string;
-  subject: string;
-  text: string;
-};
+export type LeadMail = OutboundMail;
 
-const EMAIL_OK = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 const recentDeliveries = new Map<string, number>();
 const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
-
-function headerHasInjection(value: string): boolean {
-  return /[\r\n\0]/.test(value);
-}
-
-function headerSafe(value: string, max: number): string {
-  return value.replace(/[\r\n\0]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-}
 
 function cleanPage(raw: unknown): string {
   if (typeof raw !== "string") return "/";
@@ -118,20 +114,15 @@ export function parseLeadBody(
 }
 
 export function leadDestination(): string {
-  const fromEnv = process.env.LEAD_TO_EMAIL?.trim() || CONTACT_EMAIL;
-  if (headerHasInjection(fromEnv) || !EMAIL_OK.test(fromEnv)) return CONTACT_EMAIL;
-  return fromEnv.toLowerCase();
+  return mailDestination();
 }
 
 export function isLeadMock(): boolean {
-  return process.env.LEAD_MOCK === "1" || process.env.CHAT_MOCK === "1";
+  return isMailMock();
 }
 
 export function isLeadConfigured(): boolean {
-  if (isLeadMock()) return true;
-  const user = readLeadSmtpUser();
-  if (!user || headerHasInjection(user) || !EMAIL_OK.test(user)) return false;
-  return hasLeadSmtpCredentials();
+  return isMailConfigured();
 }
 
 export function formatUtcPlus7(date: Date): string {
@@ -185,7 +176,7 @@ export function buildLeadMail(lead: LeadRecord, fromAddress: string): LeadMail {
   const contactLabel = headerSafe(lead.contact.value, 80);
   const subject = headerSafe(`Website chat: ${shortNeed(lead)} (${contactLabel})`, 140);
   const mail: LeadMail = {
-    to: leadDestination(),
+    to: mailDestination(),
     from: `${LEAD_FROM_NAME} <${fromAddress}>`,
     subject,
     text,
@@ -194,14 +185,10 @@ export function buildLeadMail(lead: LeadRecord, fromAddress: string): LeadMail {
   return mail;
 }
 
-const mockOutbox: LeadMail[] = [];
-
-export function getMockOutbox(): LeadMail[] {
-  return mockOutbox;
-}
+export { getMockOutbox };
 
 export function clearMockOutbox() {
-  mockOutbox.length = 0;
+  clearSharedOutbox();
   recentDeliveries.clear();
 }
 
@@ -246,47 +233,13 @@ export async function deliverLead(lead: LeadRecord): Promise<{ ok: true; duplica
   }
 
   const mail = buildLeadMail(lead, fromAddress);
-  if (headerHasInjection(mail.to) || headerHasInjection(mail.subject) || (mail.replyTo && headerHasInjection(mail.replyTo))) {
+  const sent = await sendSmtpMail(mail);
+  if (!sent.ok) {
+    if (sent.transportFailed) console.error("lead_delivery_failed");
     return { ok: false, error: "Delivery failed." };
   }
-  if (isLeadMock()) {
-    mockOutbox.push(mail);
-    rememberDelivery(key);
-    return { ok: true };
-  }
-
-  const user = readLeadSmtpUser();
-  const pass = readLeadSmtpPassword();
-  if (!user || !pass) return { ok: false, error: "Delivery failed." };
-
-  try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: { user, pass },
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 20_000,
-    });
-
-    await transporter.sendMail({
-      from: { name: LEAD_FROM_NAME, address: user },
-      to: mail.to,
-      replyTo: mail.replyTo,
-      subject: mail.subject,
-      text: mail.text,
-      envelope: {
-        from: user,
-        to: mail.to,
-      },
-    });
-    rememberDelivery(key);
-    return { ok: true };
-  } catch {
-    console.error("lead_delivery_failed");
-    return { ok: false, error: "Delivery failed." };
-  }
+  rememberDelivery(key);
+  return { ok: true };
 }
 
 export const LEAD_SUCCESS =

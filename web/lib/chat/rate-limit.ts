@@ -17,6 +17,10 @@ export function clientKey(req: Request): string {
   return ip.slice(0, 128);
 }
 
+export function resetRateLimits() {
+  buckets.clear();
+}
+
 export function takeRateLimit(key: string): { ok: true } | { ok: false; retryAfterSec: number } {
   const now = Date.now();
   prune(now);
