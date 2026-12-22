@@ -6,6 +6,6 @@ const ChatWidget = dynamic(() => import("./ChatWidget"), {
   ssr: false,
 });
 
-export default function ChatWidgetLoaderClient({ allowPreviewTools }: { allowPreviewTools: boolean }) {
-  return <ChatWidget allowPreviewTools={allowPreviewTools} />;
+export default function ChatWidgetLoaderClient() {
+  return <ChatWidget />;
 }
