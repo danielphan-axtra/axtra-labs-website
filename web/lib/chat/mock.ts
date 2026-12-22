@@ -3,12 +3,26 @@ import { TEAM_FACTS } from "./config";
 import { visitorMessageHasLeadContact } from "./contact";
 import { classifyIntent } from "./intent";
 import { LEAD_INVITE } from "./lead";
+import { buildOffTopicReply } from "./scope";
+
+function isVietnameseTopic(question: string): string {
+  return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(question)
+    ? "thời tiết ở Hà Nội"
+    : "the weather in Hanoi";
+}
 
 /** Clearly labeled canned replies for UI testing when no model key is available. */
 
 export function mockAnswer(question: string): string | null {
   const intent = classifyIntent(question);
   if (intent === "silent") return null;
+  if (intent === "probe") return buildOffTopicReply(question, undefined, true);
+  if (intent === "offtopic") {
+    const topic = /\bhanoi|hà nội\b/i.test(question)
+      ? isVietnameseTopic(question)
+      : undefined;
+    return buildOffTopicReply(question, topic);
+  }
 
   const prefix = "[Mock answer — live model not connected] ";
   const q = question.toLowerCase();
@@ -50,7 +64,7 @@ export function mockAnswer(question: string): string | null {
       "I do not have that information. Email [contact@axtralabs.com](mailto:contact@axtralabs.com)."
     );
   }
-  if (/^(hi|hello|hey)\b/.test(q)) {
+  if (/^(hi|hello|hey|thanks|thank you|xin chào|cảm ơn)\b/.test(q)) {
     return prefix + "Hello. I can help with Axtra Labs services, published work, and how to contact the team.";
   }
   return (

@@ -18,6 +18,7 @@ import { mockAnswer, silentStream, streamTextChunks } from "@/lib/chat/mock";
 import { buildInstructions } from "@/lib/chat/prompt";
 import { clientKey, takeRateLimit } from "@/lib/chat/rate-limit";
 import { finalizeAssistantText } from "@/lib/chat/reply";
+import { buildOffTopicReply } from "@/lib/chat/scope";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -81,6 +82,10 @@ export async function POST(req: Request) {
     return silentResponse();
   }
 
+  if (classifyIntent(last) === "probe") {
+    return textResponse(buildOffTopicReply(last, undefined, true));
+  }
+
   if (classifyIntent(last) === "client-guess") {
     const reply = isMockChat()
       ? `[Mock answer — live model not connected] ${NDA_REPLY}`
@@ -91,7 +96,7 @@ export async function POST(req: Request) {
   if (isMockChat()) {
     const answer = mockAnswer(last);
     if (!answer) return silentResponse();
-    const safe = finalizeAssistantText(answer);
+    const safe = finalizeAssistantText(answer, last);
     if (!safe) return silentResponse();
     const withInvite =
       !invited && /\b(price|pricing|project|talk|contact sales|engagement)\b/i.test(last) && !safe.includes("sales team")
@@ -128,8 +133,8 @@ export async function POST(req: Request) {
 
     let raw = "";
     for await (const chunk of result.textStream) raw += chunk;
-    const safe = finalizeAssistantText(raw);
-    if (!safe) return silentResponse();
+    const safe = finalizeAssistantText(raw, last);
+    if (!safe) return textResponse(buildOffTopicReply(last, undefined, true));
     const withInvite =
       !invited && /\b(price|pricing|project|talk|contact sales|engagement)\b/i.test(last) && !/sales team/i.test(safe)
         ? `${safe} ${LEAD_INVITE}`

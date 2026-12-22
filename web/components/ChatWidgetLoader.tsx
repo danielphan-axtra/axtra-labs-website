@@ -1,12 +1,7 @@
-"use client";
+import ChatWidgetClient from "./ChatWidgetLoaderClient";
 
-import dynamic from "next/dynamic";
-
-const ChatWidget = dynamic(() => import("./ChatWidget"), {
-  ssr: false,
-});
-
-/** Loads the chat UI after hydration so page HTML stays unchanged. */
+/** Preview and local builds may compare designs. Production always uses A. */
 export default function ChatWidgetLoader() {
-  return <ChatWidget />;
+  const allowPreviewTools = process.env.VERCEL_ENV !== "production";
+  return <ChatWidgetClient allowPreviewTools={allowPreviewTools} />;
 }
