@@ -7,7 +7,7 @@ import { buildOffTopicReply } from "./scope";
 
 function isVietnameseTopic(question: string): string {
   return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(question)
-    ? "thời tiết ở Hà Nội"
+    ? "thời tiết Hà Nội"
     : "the weather in Hanoi";
 }
 

@@ -10,7 +10,7 @@ export const DEFAULT_CHAT_MODEL = "claude-haiku-5-5";
 
 export const MAX_INPUT_CHARS = 1000;
 export const MAX_MESSAGES = 12;
-export const MAX_OUTPUT_TOKENS = 500;
+export const MAX_OUTPUT_TOKENS = 1200;
 export const MAX_HISTORY_CHARS = 6000;
 
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;

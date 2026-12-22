@@ -18,7 +18,7 @@ import { mockAnswer, silentStream, streamTextChunks } from "@/lib/chat/mock";
 import { buildInstructions } from "@/lib/chat/prompt";
 import { clientKey, takeRateLimit } from "@/lib/chat/rate-limit";
 import { finalizeAssistantText } from "@/lib/chat/reply";
-import { buildOffTopicReply } from "@/lib/chat/scope";
+import { buildOffTopicReply, trimToLastSentence } from "@/lib/chat/scope";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -133,6 +133,8 @@ export async function POST(req: Request) {
 
     let raw = "";
     for await (const chunk of result.textStream) raw += chunk;
+    const finishReason = await result.finishReason;
+    if (finishReason === "length") raw = trimToLastSentence(raw);
     const safe = finalizeAssistantText(raw, last);
     if (!safe) return textResponse(buildOffTopicReply(last, undefined, true));
     const withInvite =
