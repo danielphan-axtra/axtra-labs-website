@@ -7,8 +7,9 @@ const EMAIL_OK = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 const PHONE_CANDIDATE = /(?:\+|00)?\d[\d\s().-]{6,22}\d/g;
 const PHONE_WORDS =
   /\b(phone|mobile|cell|whatsapp|call|tel|telephone|number|reach me|contact me|my number)\b/i;
-const BUDGET_CONTEXT =
-  /(\$|usd|eur|vnd|gbp|budget|price|cost|quote|million|thousand|\d\s*[km]\b)/i;
+const VN_MOBILE = /^(?:0[35789]\d{8}|84[35789]\d{8})$/;
+const DATE_LIKE =
+  /^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})$/;
 
 export type LeadContact = { kind: "email" | "phone"; value: string };
 
@@ -16,20 +17,31 @@ function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
 
-function nearby(text: string, index: number, length: number): string {
-  return text.slice(Math.max(0, index - 18), Math.min(text.length, index + length + 14));
-}
-
 function isYear(digits: string): boolean {
   return /^(19|20)\d{2}$/.test(digits);
+}
+
+function isDateLike(raw: string): boolean {
+  return DATE_LIKE.test(raw.trim());
+}
+
+function sitsInBudgetOrPriceContext(full: string, index: number, raw: string): boolean {
+  const before = full.slice(Math.max(0, index - 16), index);
+  const after = full.slice(index + raw.length, Math.min(full.length, index + raw.length + 12));
+  if (/(\$|usd|eur|vnd|gbp)\s*$/i.test(before)) return true;
+  if (/^\s*(vnd|usd|eur|gbp|k\b|m\b|million|thousand)/i.test(after)) return true;
+  if (/\b(budget|price|cost|quote)\b(?:\s+(?:is|of))?\s*[:=]?\s*$/i.test(before)) return true;
+  if (/^\d{1,3}(,\d{3})+(?:\.\d+)?$/.test(raw.trim())) return true;
+  return false;
 }
 
 function looksLikePhoneCandidate(raw: string, full: string, index: number): boolean {
   const digits = digitsOnly(raw);
   if (digits.length < 8 || digits.length > 15) return false;
-  if (isYear(digits)) return false;
-  if (BUDGET_CONTEXT.test(nearby(full, index, raw.length))) return false;
-  if (/^\d{1,3}(,\d{3})+$/.test(raw.trim())) return false;
+  if (isYear(digits) || isDateLike(raw)) return false;
+  if (sitsInBudgetOrPriceContext(full, index, raw)) return false;
+
+  if (VN_MOBILE.test(digits)) return true;
 
   const hasIntlPrefix = /^\s*(\+|00)/.test(raw);
   const hasSeparators = /[\s().-]/.test(raw.trim());

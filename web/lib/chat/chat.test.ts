@@ -178,9 +178,23 @@ describe("lead capture", () => {
     assert.equal(extractLeadContact("+1 415 555 0100")?.kind, "phone");
     assert.equal(extractLeadContact("call me at 090 123 4567")?.kind, "phone");
     assert.equal(extractLeadContact("our budget is $50,000"), null);
+    assert.equal(extractLeadContact("$50,000"), null);
     assert.equal(extractLeadContact("budget 50000000"), null);
+    assert.equal(extractLeadContact("budget 50000000 VND"), null);
     assert.equal(extractLeadContact("we want to start in 2026"), null);
+    assert.equal(extractLeadContact("2026-12-22"), null);
+    assert.equal(extractLeadContact("22.12.2026"), null);
     assert.equal(extractLeadContact("the team has 100+ engineers"), null);
+  });
+
+  it("accepts Vietnamese mobile numbers without English phone words", () => {
+    assert.equal(extractLeadContact("gọi anh số 0912345678 nhé")?.value, "0912345678");
+    assert.equal(extractLeadContact("sđt em là 0912345678")?.value, "0912345678");
+    assert.equal(extractLeadContact("zalo 0912345678")?.value, "0912345678");
+    assert.equal(extractLeadContact("liên hệ 0987654321")?.value, "0987654321");
+    assert.equal(extractLeadContact("liên hệ 84912345678")?.value, "84912345678");
+    assert.equal(extractLeadContact("budget $50k, call 0912345678")?.value, "0912345678");
+    assert.equal(visitorMessageHasLeadContact("gọi anh số 0912345678 nhé"), true);
   });
 
   it("accepts a transcript that contains to: and newlines", () => {
