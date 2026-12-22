@@ -578,6 +578,21 @@
   40% { opacity: 1; }
 }
 
+@media (max-width: 900px) {
+  .axtra-chat--c .axtra-chat-scrim {
+    top: 76px;
+  }
+
+  body.nav-open .axtra-chat,
+  body.nav-open .axtra-chat-scrim,
+  body.nav-open .axtra-chat-switcher,
+  body.nav-open .axtra-chat--c .axtra-chat-panel,
+  body.nav-open .axtra-chat--c .axtra-chat-launcher,
+  body.nav-open .axtra-chat--c .axtra-chat-scrim {
+    z-index: 90;
+  }
+}
+
 @media (max-width: 640px) {
   .axtra-chat--a .axtra-chat-panel,
   .axtra-chat--b .axtra-chat-panel,
