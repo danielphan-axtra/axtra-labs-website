@@ -3,12 +3,15 @@
 import { FormEvent, useState } from "react";
 
 const MESSAGE_LIMIT = 4000;
+const MESSAGE_COUNT_AFTER = 3500;
 
 type Status = "idle" | "sending" | "sent" | "error";
 
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [messageLength, setMessageLength] = useState(0);
+  const showCount = messageLength > MESSAGE_COUNT_AFTER;
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -64,8 +67,15 @@ export default function ContactForm() {
       <div className="contact-form-wrap reveal in-view" role="status">
         <h2>Thanks, we got your message</h2>
         <p className="form-lead">Our team will review it and get in touch.</p>
-        <button type="button" className="btn btn-submit" onClick={() => setStatus("idle")}>
-          Send another message <span>→</span>
+        <button
+          type="button"
+          className="btn btn-submit"
+          onClick={() => {
+            setMessageLength(0);
+            setStatus("idle");
+          }}
+        >
+          Send another message
         </button>
       </div>
     );
@@ -119,8 +129,14 @@ export default function ContactForm() {
             required
             maxLength={MESSAGE_LIMIT}
             placeholder="Briefly describe your project or question"
+            aria-describedby={showCount ? "message-limit" : undefined}
+            onChange={(e) => setMessageLength(e.target.value.length)}
           />
-          <p className="form-limit">Message can be up to {MESSAGE_LIMIT} characters.</p>
+          {showCount ? (
+            <p id="message-limit" className="form-limit" aria-live="polite">
+              {MESSAGE_LIMIT - messageLength} characters remaining
+            </p>
+          ) : null}
         </div>
         {status === "error" ? (
           <p className="form-error" role="alert">
@@ -134,7 +150,7 @@ export default function ContactForm() {
           </p>
         ) : null}
         <button type="submit" className="btn btn-submit" disabled={status === "sending"}>
-          {status === "sending" ? "Sending…" : "Submit"} <span>→</span>
+          {status === "sending" ? "Sending…" : "Send message"}
         </button>
       </form>
     </div>
