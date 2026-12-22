@@ -23,5 +23,8 @@ Shared chrome (header/footer/nav drawer) lives in `components/`. Page bodies are
 - Metadata via `lib/seo.ts` (`pageMeta`) + JSON-LD in layout.
 - AI-agent index: `/llms.txt`, `/llms-full.txt`, `/sitemap.xml`, `/robots.txt`.
 
+### Site assistant
+A sitewide AI assistant answers from published page content. Copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. Optional: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`). Chat leads are emailed as an internal notice through Gmail SMTP when `LEAD_SMTP_USER` and `LEAD_SMTP_PASSWORD` are set. The visitor is never emailed. For UI-only local checks, `CHAT_MOCK=1` returns labeled mock answers and `LEAD_MOCK=1` records leads without sending email. Run `npm test` for assistant policy checks.
+
 ### Deploy
 See [DEPLOY.md](./DEPLOY.md) — Vercel Root Directory must be `web`, with `NEXT_PUBLIC_SITE_URL=https://axtralabs.com`.

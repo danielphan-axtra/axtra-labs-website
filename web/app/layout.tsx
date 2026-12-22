@@ -3,6 +3,7 @@ import { Archivo, Sometype_Mono } from "next/font/google";
 import SiteChrome from "@/components/SiteChrome";
 import SiteFooter from "@/components/SiteFooter";
 import ClientEffects from "@/components/ClientEffects";
+import ChatWidgetLoader from "@/components/ChatWidgetLoader";
 import JsonLd from "@/components/JsonLd";
 import {
   SITE_DESCRIPTION,
@@ -107,6 +108,7 @@ export default function RootLayout({
         <main>{children}</main>
         <SiteFooter />
         <ClientEffects />
+        <ChatWidgetLoader />
       </body>
     </html>
   );

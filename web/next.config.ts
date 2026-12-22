@@ -33,6 +33,10 @@ const longCache = [
 ];
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["nodemailer"],
+  outputFileTracingIncludes: {
+    "/api/chat": ["./content/**/*", "./data/architecture/**/*", "./app/page.tsx"],
+  },
   async redirects() {
     return [
       { source: "/case-studies", destination: "/case-study", statusCode: 301 },
