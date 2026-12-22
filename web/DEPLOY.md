@@ -7,8 +7,14 @@ Production app lives in `web/` (Next.js 15 App Router).
 1. Import GitHub repo `danielphan-axtra/axtra-labs-website` in [Vercel](https://vercel.com/new).
 2. Set **Root Directory** to `web` (Important — do not deploy repo root).
 3. Framework Preset: **Next.js** (auto).
-4. Environment variable:
+4. Environment variables (Project → Settings → Environment Variables). Apply to Production and Preview:
    - `NEXT_PUBLIC_SITE_URL` = `https://axtralabs.com`
+   - `ANTHROPIC_API_KEY` = Anthropic API key for the site assistant
+   - `ANTHROPIC_MODEL` = optional; default `claude-haiku-5-5`
+   - `RESEND_API_KEY` = Resend API key for chat lead emails
+   - `LEAD_FROM_EMAIL` = verified sender, for example `Axtra Labs <noreply@axtralabs.com>`
+   - `LEAD_TO_EMAIL` = optional; default `contact@axtralabs.com`
+   - Do **not** set `CHAT_MOCK` or `LEAD_MOCK` on Vercel.
 5. Deploy.
 6. Project → **Settings → Domains**:
    - Add `axtralabs.com` and `www.axtralabs.com`

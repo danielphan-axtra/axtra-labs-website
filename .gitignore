@@ -4,4 +4,9 @@
 .DS_Store
 .tools/
 image-inventory/
-web/.env*.local
+.env
+.env.*
+!.env.example
+web/.env
+web/.env.*
+!web/.env.example

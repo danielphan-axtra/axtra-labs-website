@@ -7,12 +7,16 @@
     "prebuild": "node scripts/check-assets.js",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "NODE_OPTIONS='--conditions=react-server' tsx --test lib/chat/chat.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.127",
+    "ai": "^7.1.17",
     "next": "^15.5.24",
     "react": "^19.1.2",
-    "react-dom": "^19.1.2"
+    "react-dom": "^19.1.2",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
@@ -21,6 +25,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^15.5.24",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }
