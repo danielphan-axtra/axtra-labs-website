@@ -310,11 +310,12 @@
 
   .axtra-chat-panel {
     position: fixed;
+    top: 76px;
     right: 12px;
     left: 12px;
     bottom: 68px;
     width: auto;
-    max-height: calc(100vh - 92px);
+    max-height: none;
   }
 }
 

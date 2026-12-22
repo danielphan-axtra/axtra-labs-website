@@ -136,13 +136,20 @@ export default function ChatWidget() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contact: content, need, page: pathname, summary }),
         });
-        const data = (await res.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null;
-        const reply =
-          data?.ok && data.message
-            ? data.message
-            : data?.message ||
-              data?.error ||
-              "The message could not be sent. Please email [contact@axtralabs.com](mailto:contact@axtralabs.com).";
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          mock?: boolean;
+          message?: string;
+          error?: string;
+        } | null;
+        const delivered = data?.ok && data.message ? data.message : null;
+        const reply = delivered
+          ? data?.mock
+            ? `[Mock lead — no email sent] ${delivered}`
+            : delivered
+          : data?.message ||
+            data?.error ||
+            "The message could not be sent. Please email [contact@axtralabs.com](mailto:contact@axtralabs.com).";
         setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: "assistant", content: reply }]);
         if (data?.ok) setLeadDone(true);
       } catch {
@@ -199,16 +206,22 @@ export default function ChatWidget() {
       const reader = res.body?.getReader();
       if (!reader) throw new Error("No stream");
       const decoder = new TextDecoder();
+      const assistantId = `a-${Date.now()}`;
       let assistant = "";
+      let started = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         assistant += decoder.decode(value, { stream: true });
+        const snapshot = assistant;
+        if (!started) {
+          started = true;
+          setMessages((prev) => [...prev, { id: assistantId, role: "assistant", content: snapshot }]);
+        } else {
+          setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: snapshot } : m)));
+        }
       }
-      if (assistant.trim()) {
-        setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: "assistant", content: assistant }]);
-        if (/sales team to contact you/i.test(assistant)) setInvited(true);
-      }
+      if (assistant.trim() && /sales team to contact you/i.test(assistant)) setInvited(true);
     } catch {
       setError("The assistant could not answer. Email contact@axtralabs.com.");
     } finally {

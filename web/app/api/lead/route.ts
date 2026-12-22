@@ -1,5 +1,5 @@
 import "server-only";
-import { deliverLead, isLeadConfigured, LEAD_FAILURE, LEAD_SUCCESS, parseLeadBody } from "@/lib/chat/lead";
+import { deliverLead, isLeadConfigured, isLeadMock, LEAD_FAILURE, LEAD_SUCCESS, parseLeadBody } from "@/lib/chat/lead";
 import { clientKey, takeRateLimit } from "@/lib/chat/rate-limit";
 
 export const runtime = "nodejs";
@@ -32,5 +32,5 @@ export async function POST(req: Request) {
     return Response.json({ ok: false, message: LEAD_FAILURE }, { status: 502 });
   }
 
-  return Response.json({ ok: true, message: LEAD_SUCCESS });
+  return Response.json({ ok: true, mock: isLeadMock(), message: LEAD_SUCCESS });
 }
