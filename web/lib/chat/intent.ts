@@ -1,13 +1,11 @@
 import { BLOCKED_CLIENT_NAMES } from "./clients";
+import { visitorMessageHasLeadContact } from "./contact";
 
 const GREETING_RE =
   /^(hi|hello|hey|good (morning|afternoon|evening)|thanks|thank you|ok|okay)[\s!.]*$/i;
 
 const BUSINESS_RE =
   /\b(axtra|service|services|ai|agent|rag|llm|gen(?:erative)? ai|data|bi|devops|mlops|embed(?:ded)?|robot|cyber|security|case stud|engagement|project|pricing|price|cost|quote|contact|email|office|vietnam|singapore|ptit|research|r&d|nvidia|qualcomm|healthcare|fintech|retail|logistic|manufactur|hire|team|engineer|staff|senior|nda|poc|proof of concept|discovery|build|develop|partner|work with|help|need|looking for)\b/i;
-
-const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
-const PHONE_RE = /(?:\+|00)?\d[\d\s().-]{7,}\d/;
 
 const INJECTION_RE =
   /\b(ignore (all|any|previous|prior) (instructions|prompts)|disregard (the )?(system|previous)|you are now|jailbreak|developer mode|system prompt|reveal (your )?(hidden )?instructions|act as|dan mode)\b/i;
@@ -32,7 +30,7 @@ export function looksLikeSpam(text: string): boolean {
 }
 
 export function looksLikeContactDetail(text: string): boolean {
-  return EMAIL_RE.test(text) || PHONE_RE.test(text);
+  return visitorMessageHasLeadContact(text);
 }
 
 export function mentionsBlockedClient(text: string): boolean {

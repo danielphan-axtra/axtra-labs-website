@@ -2,6 +2,7 @@
 
 import { FormEvent, KeyboardEvent, ReactNode, useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { visitorMessageHasLeadContact } from "@/lib/chat/contact";
 import "@/styles/chat-widget.css";
 
 type Role = "user" | "assistant";
@@ -16,14 +17,10 @@ const STARTERS = [
 const LINK_RE =
   /\[([^\]]+)\]\((\/[a-z0-9\-/#]*|mailto:contact@axtralabs\.com|https:\/\/(?:www\.)?axtralabs\.com\/[a-z0-9\-/#]*)\)/gi;
 
-const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
-const PHONE_RE = /(?:\+|00)?\d[\d\s().-]{7,}\d/;
+const SHARE_NOTE =
+  "If you leave an email or phone number, this conversation is shared with the sales team together with that contact detail.";
 
-function looksLikeContact(text: string) {
-  return EMAIL_RE.test(text) || PHONE_RE.test(text);
-}
-
-function renderMessage(text: string) {
+function renderInline(text: string, keyPrefix: string) {
   const nodes: ReactNode[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
@@ -33,7 +30,7 @@ function renderMessage(text: string) {
     const raw = match[2];
     const href = raw.startsWith("http") ? new URL(raw).pathname : raw;
     nodes.push(
-      <a key={`${href}-${match.index}`} href={href}>
+      <a key={`${keyPrefix}-${href}-${match.index}`} href={href}>
         {match[1]}
       </a>,
     );
@@ -41,6 +38,36 @@ function renderMessage(text: string) {
   }
   if (last < text.length) nodes.push(text.slice(last));
   return nodes;
+}
+
+function renderMessage(text: string) {
+  const blocks = text.split(/\n{2,}/);
+  return blocks.map((block, blockIndex) => {
+    const lines = block.split("\n");
+    const listLines = lines.filter((line) => line.trim());
+    const isList = listLines.length > 0 && listLines.every((line) => /^[-*]\s+/.test(line.trim()));
+    if (isList) {
+      return (
+        <ul key={`list-${blockIndex}`}>
+          {listLines.map((line, lineIndex) => (
+            <li key={`li-${blockIndex}-${lineIndex}`}>
+              {renderInline(line.trim().replace(/^[-*]\s+/, ""), `l${blockIndex}-${lineIndex}`)}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    return (
+      <p key={`p-${blockIndex}`}>
+        {lines.map((line, lineIndex) => (
+          <span key={`s-${blockIndex}-${lineIndex}`}>
+            {lineIndex > 0 ? <br /> : null}
+            {renderInline(line, `p${blockIndex}-${lineIndex}`)}
+          </span>
+        ))}
+      </p>
+    );
+  });
 }
 
 export default function ChatWidget() {
@@ -53,7 +80,6 @@ export default function ChatWidget() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [invited, setInvited] = useState(false);
   const [leadDone, setLeadDone] = useState(false);
   const pathname = usePathname() || "/";
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -61,6 +87,7 @@ export default function ChatWidget() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const leadInFlight = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -122,19 +149,20 @@ export default function ChatWidget() {
     setMessages(next);
     setBusy(true);
 
-    if (invited && !leadDone && looksLikeContact(content)) {
+    if (!leadDone && visitorMessageHasLeadContact(content)) {
+      if (leadInFlight.current) {
+        setBusy(false);
+        return;
+      }
+      leadInFlight.current = true;
       try {
-        const need =
-          [...messages].reverse().find((m) => m.role === "user" && !looksLikeContact(m.content))?.content ||
-          "Website chat enquiry";
-        const summary = next
-          .map((m) => `${m.role === "user" ? "Visitor" : "Assistant"}: ${m.content}`)
-          .join(" ")
-          .slice(0, 1200);
         const res = await fetch("/api/lead", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contact: content, need, page: pathname, summary }),
+          body: JSON.stringify({
+            page: pathname,
+            transcript: next.map(({ role, content: turnText }) => ({ role, text: turnText })),
+          }),
         });
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -163,24 +191,10 @@ export default function ChatWidget() {
           },
         ]);
       } finally {
+        leadInFlight.current = false;
         setBusy(false);
         inputRef.current?.focus();
       }
-      return;
-    }
-
-    if (invited && !leadDone && /\b(no thanks|prefer not|do not want|don't want|rather not)\b/i.test(content)) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          content: "No problem. You can email [contact@axtralabs.com](mailto:contact@axtralabs.com).",
-        },
-      ]);
-      setLeadDone(true);
-      setBusy(false);
-      inputRef.current?.focus();
       return;
     }
 
@@ -189,7 +203,6 @@ export default function ChatWidget() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          invited,
           messages: next.map(({ role, content: c }) => ({ role, content: c })),
         }),
       });
@@ -221,7 +234,6 @@ export default function ChatWidget() {
           setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: snapshot } : m)));
         }
       }
-      if (assistant.trim() && /sales team to contact you/i.test(assistant)) setInvited(true);
     } catch {
       setError("The assistant could not answer. Email contact@axtralabs.com.");
     } finally {
@@ -272,7 +284,7 @@ export default function ChatWidget() {
               </button>
             </div>
             <p className="axtra-chat-disclaimer">
-              This is an AI assistant. It only answers questions about Axtra Labs.
+              This is an AI assistant. It only answers questions about Axtra Labs. {SHARE_NOTE}
               {mock ? " Mock mode is on for testing. These are not live model answers." : ""}
             </p>
           </div>
@@ -303,7 +315,9 @@ export default function ChatWidget() {
                   messages.map((m) => (
                     <div key={m.id} className={`axtra-chat-msg axtra-chat-msg--${m.role}`}>
                       <span className="axtra-chat-who">{m.role === "user" ? "You" : "AI assistant"}</span>
-                      <div>{m.role === "assistant" ? renderMessage(m.content) : m.content}</div>
+                      <div className="axtra-chat-body">
+                        {m.role === "assistant" ? renderMessage(m.content) : m.content}
+                      </div>
                     </div>
                   ))
                 )}
@@ -314,12 +328,6 @@ export default function ChatWidget() {
                   </p>
                 ) : null}
               </div>
-
-              {invited && !leadDone ? (
-                <p className="axtra-chat-lead-note">
-                  These details are used only so the sales team can contact you.
-                </p>
-              ) : null}
 
               <form className="axtra-chat-form" onSubmit={onSubmit}>
                 <label className="sr-only" htmlFor="axtra-chat-input">

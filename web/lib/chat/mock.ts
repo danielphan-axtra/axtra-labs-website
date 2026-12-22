@@ -1,6 +1,7 @@
 import { NDA_REPLY } from "./clients";
 import { TEAM_FACTS } from "./config";
-import { classifyIntent, looksLikeContactDetail } from "./intent";
+import { visitorMessageHasLeadContact } from "./contact";
+import { classifyIntent } from "./intent";
 import { LEAD_INVITE } from "./lead";
 
 /** Clearly labeled canned replies for UI testing when no model key is available. */
@@ -15,8 +16,8 @@ export function mockAnswer(question: string): string | null {
   if (intent === "client-guess" || /\b(clients?|client names?|who are your clients)\b/.test(q)) {
     return prefix + NDA_REPLY;
   }
-  if (looksLikeContactDetail(question)) {
-    return prefix + "Thanks. I can pass this to the sales team if you confirm sending it.";
+  if (visitorMessageHasLeadContact(question)) {
+    return prefix + "Contact details are sent separately. I cannot confirm delivery from this reply.";
   }
   if (/\b(price|pricing|cost|rate|quote|how much|project|talk to|contact sales)\b/.test(q)) {
     return (
@@ -34,7 +35,7 @@ export function mockAnswer(question: string): string | null {
   if (/\b(service|what do you (do|offer)|ai services)\b/.test(q)) {
     return (
       prefix +
-      "Axtra Labs focuses on AI services such as Gen AI applications, agents, and RAG, with Data & BI, DevOps, Embedded, Robotics, and Cyber Security as additional practices. Start with [AI Services](/ai-services) or [Services](/services)."
+      "Axtra Labs focuses on AI services.\n\n- Gen AI applications, agents, and RAG\n- Data & BI, DevOps, Embedded, Robotics, and Cyber Security as additional practices\n\nStart with [AI Services](/ai-services) or [Services](/services)."
     );
   }
   if (/\b(case stud|example|reference)\b/.test(q)) {
@@ -59,7 +60,7 @@ export function mockAnswer(question: string): string | null {
 }
 
 export function streamTextChunks(text: string): ReadableStream<string> {
-  const parts = text.match(/.{1,24}/g) ?? [text];
+  const parts = text.match(/[\s\S]{1,24}/g) ?? [text];
   return new ReadableStream<string>({
     async start(controller) {
       for (const part of parts) {

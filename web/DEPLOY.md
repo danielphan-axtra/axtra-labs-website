@@ -11,8 +11,8 @@ Production app lives in `web/` (Next.js 15 App Router).
    - `NEXT_PUBLIC_SITE_URL` = `https://axtralabs.com`
    - `ANTHROPIC_API_KEY` = Anthropic API key for the site assistant
    - `ANTHROPIC_MODEL` = optional; default `claude-haiku-5-5`
-   - `RESEND_API_KEY` = Resend API key for chat lead emails
-   - `LEAD_FROM_EMAIL` = verified sender, for example `Axtra Labs <noreply@axtralabs.com>`
+   - `LEAD_SMTP_USER` = Google account address used to send the internal lead email
+   - `LEAD_SMTP_PASSWORD` = Google app password for that account (spaces are ignored)
    - `LEAD_TO_EMAIL` = optional; default `contact@axtralabs.com`
    - Do **not** set `CHAT_MOCK` or `LEAD_MOCK` on Vercel.
 5. Deploy.

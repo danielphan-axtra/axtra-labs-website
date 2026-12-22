@@ -10,6 +10,7 @@ import {
   isMockChat,
 } from "@/lib/chat/config";
 import { parseTurns, wrapUserContent } from "@/lib/chat/guard";
+import { visitorMessageHasLeadContact } from "@/lib/chat/contact";
 import { classifyIntent, isRepeatedSpam } from "@/lib/chat/intent";
 import { retrieveContext } from "@/lib/chat/knowledge";
 import { LEAD_INVITE } from "@/lib/chat/lead";
@@ -71,6 +72,11 @@ export async function POST(req: Request) {
 
   const last = parsed.turns[parsed.turns.length - 1]?.content ?? "";
   const invited = Boolean((body as { invited?: unknown }).invited);
+  if (visitorMessageHasLeadContact(last)) {
+    return textResponse(
+      "If you shared an email or phone number, the site sends that separately. I cannot confirm delivery from this reply.",
+    );
+  }
   if (isRepeatedSpam(key, last) || classifyIntent(last) === "silent") {
     return silentResponse();
   }

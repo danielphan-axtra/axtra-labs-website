@@ -10,10 +10,21 @@ export function readAnthropicApiKey(): string | undefined {
   return value || undefined;
 }
 
-/** Read the email delivery key on the server only. Never log or return the value. */
-export function readResendApiKey(): string | undefined {
+/** Google account address used for SMTP auth and the From header. */
+export function readLeadSmtpUser(): string | undefined {
   assertServerOnly("lib/chat/secrets");
-  const value = process.env.RESEND_API_KEY?.trim();
+  const value = process.env.LEAD_SMTP_USER?.trim();
+  return value || undefined;
+}
+
+/**
+ * Read the Gmail app password on the server only.
+ * Google displays app passwords with spaces; strip those before use.
+ * Never log or return the value to callers that might serialize errors.
+ */
+export function readLeadSmtpPassword(): string | undefined {
+  assertServerOnly("lib/chat/secrets");
+  const value = process.env.LEAD_SMTP_PASSWORD?.replace(/\s+/g, "") ?? "";
   return value || undefined;
 }
 
@@ -21,6 +32,6 @@ export function hasAnthropicApiKey(): boolean {
   return Boolean(readAnthropicApiKey());
 }
 
-export function hasResendApiKey(): boolean {
-  return Boolean(readResendApiKey());
+export function hasLeadSmtpCredentials(): boolean {
+  return Boolean(readLeadSmtpUser() && readLeadSmtpPassword());
 }

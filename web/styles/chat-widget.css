@@ -168,6 +168,24 @@
   color: var(--slate);
 }
 
+.axtra-chat-body p,
+.axtra-chat-body ul {
+  margin: 0 0 8px;
+}
+
+.axtra-chat-body p:last-child,
+.axtra-chat-body ul:last-child {
+  margin-bottom: 0;
+}
+
+.axtra-chat-body ul {
+  padding-left: 18px;
+}
+
+.axtra-chat-msg--user .axtra-chat-body {
+  white-space: pre-wrap;
+}
+
 .axtra-chat-msg a,
 .axtra-chat-unavailable a,
 .axtra-chat-lead-note a,

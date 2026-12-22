@@ -4,15 +4,20 @@ import { containsBlockedClientName, NDA_REPLY, redactClientNames } from "./clien
 import { TEAM_FACTS } from "./config";
 import { classifyIntent } from "./intent";
 import { loadKnowledge, retrieveContext } from "./knowledge";
+import { extractLeadContact, visitorMessageHasLeadContact } from "./contact";
 import {
+  buildLeadMail,
   clearMockOutbox,
   deliverLead,
   getMockOutbox,
   isLeadConfigured,
-  parseContactDetail,
+  LEAD_SUCCESS,
   parseLeadBody,
 } from "./lead";
-import { mockAnswer } from "./mock";
+import { mockAnswer, streamTextChunks } from "./mock";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { readLeadSmtpPassword } from "./secrets";
 import { buildInstructions } from "./prompt";
 import { finalizeAssistantText } from "./reply";
 
@@ -123,9 +128,33 @@ describe("secret handling", () => {
   it("keeps prompt instructions free of environment variable names", () => {
     const instructions = buildInstructions("Published excerpt only.");
     assert.equal(instructions.includes("ANTHROPIC_API_KEY"), false);
-    assert.equal(instructions.includes("RESEND_API_KEY"), false);
+    assert.equal(instructions.includes("LEAD_SMTP_PASSWORD"), false);
+    assert.equal(instructions.includes("LEAD_SMTP_USER"), false);
     assert.equal(instructions.includes("process.env"), false);
     assert.equal(instructions.includes(["sk", "ant", ""].join("-")), false);
+  });
+
+  it("strips spaces from a Google app password and never hardcodes secrets", () => {
+    process.env.LEAD_SMTP_PASSWORD = "abcd efgh ijkl mnop";
+    assert.equal(readLeadSmtpPassword(), "abcdefghijklmnop");
+    delete process.env.LEAD_SMTP_PASSWORD;
+
+    const roots = ["lib/chat", "app/api", "components"];
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(ts|tsx|js)$/.test(name) && !name.endsWith(".test.ts")) files.push(path);
+      }
+    };
+    for (const root of roots) walk(root);
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      assert.equal(/LEAD_SMTP_PASSWORD\s*=\s*['"][^'"]+['"]/.test(text), false, file);
+      assert.equal(/ANTHROPIC_API_KEY\s*=\s*['"][^'"]+['"]/.test(text), false, file);
+      assert.equal(text.includes("smtp.gmail.com") && /pass:\s*['"]/.test(text), false, file);
+    }
   });
 });
 
@@ -135,58 +164,129 @@ describe("lead capture", () => {
     assert.equal(classifyIntent("+84 90 123 4567"), "relevant");
   });
 
-  it("validates email and phone format", () => {
-    assert.equal(parseContactDetail("jane@example.com").ok, true);
-    assert.equal(parseContactDetail("+1 415 555 0100").ok, true);
-    assert.equal(parseContactDetail("not-an-email").ok, false);
-    assert.equal(parseContactDetail("jane@example.com\nBcc: evil@example.com").ok, false);
-    assert.equal(parseContactDetail("mailto:jane@example.com").ok, true);
+  it("extracts email or phone from a natural sentence and ignores Axtra's own address", () => {
+    assert.deepEqual(extractLeadContact("sure, reach me at jane@example.com, we need a voice agent"), {
+      kind: "email",
+      value: "jane@example.com",
+    });
+    assert.equal(extractLeadContact("please write to contact@axtralabs.com"), null);
+    assert.equal(visitorMessageHasLeadContact("Axtra's sales team will contact you"), false);
+    assert.equal(visitorMessageHasLeadContact("sure, reach me at jane@example.com, we need a voice agent"), true);
   });
 
-  it("rejects header injection in lead fields", () => {
+  it("accepts phone numbers and rejects budgets and dates", () => {
+    assert.equal(extractLeadContact("+1 415 555 0100")?.kind, "phone");
+    assert.equal(extractLeadContact("call me at 090 123 4567")?.kind, "phone");
+    assert.equal(extractLeadContact("our budget is $50,000"), null);
+    assert.equal(extractLeadContact("budget 50000000"), null);
+    assert.equal(extractLeadContact("we want to start in 2026"), null);
+    assert.equal(extractLeadContact("the team has 100+ engineers"), null);
+  });
+
+  it("accepts a transcript that contains to: and newlines", () => {
     const parsed = parseLeadBody({
-      contact: "jane@example.com",
-      need: "Need a RAG pilot",
       page: "/ai-services",
-      summary: "Asked about pricing",
+      transcript: [
+        { role: "user", text: "Please reply to: our ops lead about a RAG pilot.\nWe need a voice agent." },
+        { role: "assistant", text: "Axtra's sales team will contact you if you leave an email." },
+        { role: "user", text: "sure, reach me at jane@example.com, we need a voice agent" },
+      ],
     });
     assert.equal(parsed.ok, true);
-    const injected = parseLeadBody({
-      contact: "jane@example.com",
-      need: "hello\nBcc: attacker@example.com",
-      page: "/",
-      summary: "x",
-    });
-    assert.equal(injected.ok, false);
+    if (!parsed.ok) return;
+    const mail = buildLeadMail(parsed.lead, "alerts@axtralabs.com");
+    assert.match(mail.text, /Visitor:\nPlease reply to: our ops lead/);
+    assert.match(mail.text, /Assistant:\nAxtra's sales team will contact you/);
+    assert.match(mail.text, /sure, reach me at jane@example.com/);
+    assert.match(mail.text, /UTC\+7/);
+    assert.equal(mail.replyTo, "jane@example.com");
+    assert.equal(mail.to, "contact@axtralabs.com");
+    assert.match(mail.subject, /^Website chat:/);
+    assert.equal(mail.subject.includes("\n"), false);
   });
 
-  it("delivers to the mock outbox and does not send real email", async () => {
+  it("does not drop a vendor pitch that includes a contact detail", () => {
+    const parsed = parseLeadBody({
+      page: "/",
+      transcript: [
+        {
+          role: "user",
+          text: "We sell SEO services to agencies. Reach me at vendor@example.com if you want a proposal.",
+        },
+      ],
+    });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    assert.equal(parsed.lead.contact.value, "vendor@example.com");
+  });
+
+  it("sanitises the subject and ignores a recipient supplied by the request", () => {
+    const parsed = parseLeadBody({
+      page: "/",
+      to: "attacker@example.com",
+      transcript: [{ role: "user", text: "Need a RAG pilot.\njane@example.com\nBcc: attacker@example.com" }],
+    });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    process.env.LEAD_TO_EMAIL = "sales@axtralabs.com";
+    const mail = buildLeadMail(parsed.lead, "alerts@axtralabs.com");
+    assert.equal(mail.to, "sales@axtralabs.com");
+    assert.equal(/[\r\n]/.test(mail.subject), false);
+    assert.match(mail.text, /Bcc: attacker@example.com/);
+    delete process.env.LEAD_TO_EMAIL;
+  });
+
+  it("delivers to the mock outbox once and does not send real email", async () => {
     process.env.LEAD_MOCK = "1";
     clearMockOutbox();
     assert.equal(isLeadConfigured(), true);
-    const result = await deliverLead({
-      contact: "jane@example.com",
-      need: "RAG pilot",
+    const parsed = parseLeadBody({
       page: "/ai-services",
-      summary: "Asked about a RAG project",
+      transcript: [
+        { role: "user", text: "We need a RAG pilot" },
+        { role: "assistant", text: "Leave an email if you want the sales team to review this." },
+        { role: "user", text: "jane@example.com" },
+      ],
     });
-    assert.equal(result.ok, true);
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    const first = await deliverLead(parsed.lead);
+    const second = await deliverLead(parsed.lead);
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, true);
     assert.equal(getMockOutbox().length, 1);
-    assert.equal(getMockOutbox()[0]?.contact, "jane@example.com");
+    assert.equal(getMockOutbox()[0]?.replyTo, "jane@example.com");
+    assert.equal(getMockOutbox()[0]?.to, "contact@axtralabs.com");
+    assert.match(LEAD_SUCCESS, /review them and get in touch if it's a fit/);
     delete process.env.LEAD_MOCK;
   });
 
   it("fails closed when delivery is not configured", async () => {
     delete process.env.LEAD_MOCK;
     delete process.env.CHAT_MOCK;
-    delete process.env.RESEND_API_KEY;
-    delete process.env.LEAD_FROM_EMAIL;
-    const result = await deliverLead({
-      contact: "jane@example.com",
-      need: "RAG pilot",
+    delete process.env.LEAD_SMTP_USER;
+    delete process.env.LEAD_SMTP_PASSWORD;
+    const parsed = parseLeadBody({
       page: "/",
-      summary: "Asked about pricing",
+      transcript: [{ role: "user", text: "jane@example.com" }],
     });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    const result = await deliverLead(parsed.lead);
     assert.equal(result.ok, false);
+  });
+});
+
+describe("streamed replies", () => {
+  it("keeps newlines when chunking assistant text", async () => {
+    const source = "First paragraph.\n\n- One\n- Two";
+    const reader = streamTextChunks(source).getReader();
+    let joined = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      joined += value;
+    }
+    assert.equal(joined, source);
   });
 });
