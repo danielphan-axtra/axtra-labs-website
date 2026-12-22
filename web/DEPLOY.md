@@ -11,9 +11,8 @@ Production app lives in `web/` (Next.js 15 App Router).
    - `NEXT_PUBLIC_SITE_URL` = `https://axtralabs.com`
    - `ANTHROPIC_API_KEY` = Anthropic API key for the site assistant
    - `ANTHROPIC_MODEL` = optional; default `claude-haiku-5-5`
-   - `LEAD_SMTP_USER` = Google account address used to send the internal lead email
-   - `LEAD_SMTP_PASSWORD` = Google app password for that account (spaces are ignored)
-   - `LEAD_TO_EMAIL` = optional; default `contact@axtralabs.com`
+   - `LEAD_WEBHOOK_URL` = Apps Script web app URL on `https://script.google.com`, ending in `/exec`
+   - `LEAD_WEBHOOK_SECRET` = shared secret for that web app, at least 32 characters
    - Do **not** set `CHAT_MOCK` or `LEAD_MOCK` on Vercel.
 5. Deploy.
 6. Project → **Settings → Domains**:

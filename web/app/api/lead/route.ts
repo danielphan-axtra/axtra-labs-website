@@ -3,6 +3,7 @@ import { deliverLead, isLeadConfigured, isLeadMock, LEAD_FAILURE, LEAD_SUCCESS, 
 import { clientKey, takeRateLimit } from "@/lib/chat/rate-limit";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 export async function POST(req: Request) {
   const limited = takeRateLimit(`lead:${clientKey(req)}`);

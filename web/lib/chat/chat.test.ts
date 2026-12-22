@@ -12,12 +12,13 @@ import {
   getMockOutbox,
   isLeadConfigured,
   LEAD_SUCCESS,
+  LEAD_WEBHOOK_TIMEOUT_MS,
   parseLeadBody,
 } from "./lead";
 import { mockAnswer, streamTextChunks } from "./mock";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { readLeadSmtpPassword } from "./secrets";
+import { readLeadWebhookSecret, readLeadWebhookUrl } from "./secrets";
 import { buildInstructions } from "./prompt";
 import { finalizeAssistantText } from "./reply";
 
@@ -128,16 +129,25 @@ describe("secret handling", () => {
   it("keeps prompt instructions free of environment variable names", () => {
     const instructions = buildInstructions("Published excerpt only.");
     assert.equal(instructions.includes("ANTHROPIC_API_KEY"), false);
-    assert.equal(instructions.includes("LEAD_SMTP_PASSWORD"), false);
-    assert.equal(instructions.includes("LEAD_SMTP_USER"), false);
+    assert.equal(instructions.includes("LEAD_WEBHOOK_SECRET"), false);
+    assert.equal(instructions.includes("LEAD_WEBHOOK_URL"), false);
     assert.equal(instructions.includes("process.env"), false);
     assert.equal(instructions.includes(["sk", "ant", ""].join("-")), false);
   });
 
-  it("strips spaces from a Google app password and never hardcodes secrets", () => {
-    process.env.LEAD_SMTP_PASSWORD = "abcd efgh ijkl mnop";
-    assert.equal(readLeadSmtpPassword(), "abcdefghijklmnop");
-    delete process.env.LEAD_SMTP_PASSWORD;
+  it("accepts only Apps Script webhook URLs and never hardcodes secrets", () => {
+    process.env.LEAD_WEBHOOK_URL = "  https://script.google.com/macros/s/abc123/exec  ";
+    process.env.LEAD_WEBHOOK_SECRET = "  12345678901234567890123456789012  ";
+    assert.equal(readLeadWebhookUrl(), "https://script.google.com/macros/s/abc123/exec");
+    assert.equal(readLeadWebhookSecret(), "12345678901234567890123456789012");
+    process.env.LEAD_WEBHOOK_URL = "https://script.google.com/a/macros/axtralabs.com/s/abc123/exec";
+    assert.equal(readLeadWebhookUrl(), "https://script.google.com/a/macros/axtralabs.com/s/abc123/exec");
+    process.env.LEAD_WEBHOOK_URL = "https://evil.example/macros/s/abc123/exec";
+    assert.equal(readLeadWebhookUrl(), undefined);
+    process.env.LEAD_WEBHOOK_SECRET = "too-short";
+    assert.equal(readLeadWebhookSecret(), undefined);
+    delete process.env.LEAD_WEBHOOK_URL;
+    delete process.env.LEAD_WEBHOOK_SECRET;
 
     const roots = ["lib/chat", "app/api", "components"];
     const files: string[] = [];
@@ -151,9 +161,8 @@ describe("secret handling", () => {
     for (const root of roots) walk(root);
     for (const file of files) {
       const text = readFileSync(file, "utf8");
-      assert.equal(/LEAD_SMTP_PASSWORD\s*=\s*['"][^'"]+['"]/.test(text), false, file);
+      assert.equal(/LEAD_WEBHOOK_SECRET\s*=\s*['"][^'"]+['"]/.test(text), false, file);
       assert.equal(/ANTHROPIC_API_KEY\s*=\s*['"][^'"]+['"]/.test(text), false, file);
-      assert.equal(text.includes("smtp.gmail.com") && /pass:\s*['"]/.test(text), false, file);
     }
   });
 });
@@ -208,15 +217,17 @@ describe("lead capture", () => {
     });
     assert.equal(parsed.ok, true);
     if (!parsed.ok) return;
-    const mail = buildLeadMail(parsed.lead, "alerts@axtralabs.com");
+    const mail = buildLeadMail(parsed.lead);
     assert.match(mail.text, /Visitor:\nPlease reply to: our ops lead/);
     assert.match(mail.text, /Assistant:\nAxtra's sales team will contact you/);
     assert.match(mail.text, /sure, reach me at jane@example.com/);
     assert.match(mail.text, /UTC\+7/);
     assert.equal(mail.replyTo, "jane@example.com");
-    assert.equal(mail.to, "contact@axtralabs.com");
+    assert.equal("to" in mail, false);
     assert.match(mail.subject, /^Website chat:/);
     assert.equal(mail.subject.includes("\n"), false);
+    assert.equal(mail.subject.length <= 199, true);
+    assert.equal(mail.text.length <= 19999, true);
   });
 
   it("does not drop a vendor pitch that includes a contact detail", () => {
@@ -242,12 +253,10 @@ describe("lead capture", () => {
     });
     assert.equal(parsed.ok, true);
     if (!parsed.ok) return;
-    process.env.LEAD_TO_EMAIL = "sales@axtralabs.com";
-    const mail = buildLeadMail(parsed.lead, "alerts@axtralabs.com");
-    assert.equal(mail.to, "sales@axtralabs.com");
+    const mail = buildLeadMail(parsed.lead);
+    assert.equal("to" in mail, false);
     assert.equal(/[\r\n]/.test(mail.subject), false);
     assert.match(mail.text, /Bcc: attacker@example.com/);
-    delete process.env.LEAD_TO_EMAIL;
   });
 
   it("delivers to the mock outbox once and does not send real email", async () => {
@@ -270,7 +279,7 @@ describe("lead capture", () => {
     assert.equal(second.ok, true);
     assert.equal(getMockOutbox().length, 1);
     assert.equal(getMockOutbox()[0]?.replyTo, "jane@example.com");
-    assert.equal(getMockOutbox()[0]?.to, "contact@axtralabs.com");
+    assert.equal("to" in (getMockOutbox()[0] ?? {}), false);
     assert.match(LEAD_SUCCESS, /review them and get in touch if it's a fit/);
     delete process.env.LEAD_MOCK;
   });
@@ -278,8 +287,8 @@ describe("lead capture", () => {
   it("fails closed when delivery is not configured", async () => {
     delete process.env.LEAD_MOCK;
     delete process.env.CHAT_MOCK;
-    delete process.env.LEAD_SMTP_USER;
-    delete process.env.LEAD_SMTP_PASSWORD;
+    delete process.env.LEAD_WEBHOOK_URL;
+    delete process.env.LEAD_WEBHOOK_SECRET;
     const parsed = parseLeadBody({
       page: "/",
       transcript: [{ role: "user", text: "jane@example.com" }],
@@ -288,6 +297,120 @@ describe("lead capture", () => {
     if (!parsed.ok) return;
     const result = await deliverLead(parsed.lead);
     assert.equal(result.ok, false);
+  });
+});
+
+describe("apps script webhook", () => {
+  const secret = "12345678901234567890123456789012";
+  const url = "https://script.google.com/macros/s/test-deployment/exec";
+
+  function leadFixture() {
+    const parsed = parseLeadBody({
+      page: "/ai-services",
+      transcript: [{ role: "user", text: "jane@example.com" }],
+    });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) throw new Error("fixture");
+    return parsed.lead;
+  }
+
+  async function withWebhook(
+    fetchImpl: typeof fetch,
+    run: () => Promise<void>,
+    env: { url?: string; secret?: string } = {},
+  ) {
+    const originalFetch = globalThis.fetch;
+    delete process.env.LEAD_MOCK;
+    delete process.env.CHAT_MOCK;
+    process.env.LEAD_WEBHOOK_URL = env.url ?? url;
+    process.env.LEAD_WEBHOOK_SECRET = env.secret ?? secret;
+    clearMockOutbox();
+    globalThis.fetch = fetchImpl;
+    try {
+      await run();
+    } finally {
+      globalThis.fetch = originalFetch;
+      delete process.env.LEAD_WEBHOOK_URL;
+      delete process.env.LEAD_WEBHOOK_SECRET;
+    }
+  }
+
+  it("treats only a JSON ok:true body as success and sends no recipient", async () => {
+    let posted: Record<string, unknown> | undefined;
+    await withWebhook(async (input, init) => {
+      assert.equal(String(input), url);
+      assert.equal(init?.method, "POST");
+      assert.equal((init?.headers as Record<string, string>)["Content-Type"], "application/json");
+      posted = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }, async () => {
+      const result = await deliverLead(leadFixture());
+      assert.equal(result.ok, true);
+    });
+    assert.ok(posted);
+    assert.equal(posted?.secret, secret);
+    assert.equal(typeof posted?.subject, "string");
+    assert.equal(typeof posted?.text, "string");
+    assert.equal(posted?.replyTo, "jane@example.com");
+    assert.equal("to" in (posted ?? {}), false);
+    assert.equal("recipient" in (posted ?? {}), false);
+    assert.equal(JSON.stringify(posted).includes("contact@axtralabs.com"), false);
+  });
+
+  it("fails when the script returns ok:false", async () => {
+    await withWebhook(async () => new Response(JSON.stringify({ ok: false, error: "nope" }), { status: 200 }), async () => {
+      const result = await deliverLead(leadFixture());
+      assert.equal(result.ok, false);
+    });
+  });
+
+  it("fails when the script returns an HTML page with status 200", async () => {
+    await withWebhook(async () => new Response("<html>Sign in</html>", { status: 200 }), async () => {
+      const result = await deliverLead(leadFixture());
+      assert.equal(result.ok, false);
+    });
+  });
+
+  it("fails on timeout and does not retry", async () => {
+    let calls = 0;
+    await withWebhook(async (_input, init) => {
+      calls += 1;
+      assert.ok(init?.signal);
+      throw Object.assign(new Error("The operation was aborted"), { name: "TimeoutError" });
+    }, async () => {
+      const started = Date.now();
+      const result = await deliverLead(leadFixture());
+      assert.equal(result.ok, false);
+      assert.equal(calls, 1);
+      assert.equal(LEAD_WEBHOOK_TIMEOUT_MS, 20_000);
+      assert.equal(Date.now() - started < 25_000, true);
+    });
+  });
+
+  it("treats a bad webhook host as not configured", async () => {
+    let calls = 0;
+    await withWebhook(async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }, async () => {
+      assert.equal(isLeadConfigured(), false);
+      const result = await deliverLead(leadFixture());
+      assert.equal(result.ok, false);
+      assert.equal(calls, 0);
+    }, { url: "https://example.com/macros/s/test-deployment/exec" });
+  });
+
+  it("treats a missing secret as not configured", async () => {
+    let calls = 0;
+    await withWebhook(async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }, async () => {
+      assert.equal(isLeadConfigured(), false);
+      const result = await deliverLead(leadFixture());
+      assert.equal(result.ok, false);
+      assert.equal(calls, 0);
+    }, { secret: "" });
   });
 });
 
