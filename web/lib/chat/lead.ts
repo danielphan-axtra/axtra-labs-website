@@ -1,7 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import nodemailer from "nodemailer";
+import { CONTACT_EMAIL } from "./config";
 import { extractLeadContact, type LeadContact } from "./contact";
-import { hasLeadWebhookCredentials, readLeadWebhookSecret, readLeadWebhookUrl } from "./secrets";
+import { hasLeadSmtpCredentials, readLeadSmtpPassword, readLeadSmtpUser } from "./secrets";
 import { assertServerOnly } from "./server-guard";
 
 assertServerOnly("lib/chat/lead");
@@ -9,9 +11,7 @@ assertServerOnly("lib/chat/lead");
 export const LEAD_TRANSCRIPT_TURN_CAP = 40;
 export const LEAD_TURN_CHAR_CAP = 2000;
 export const LEAD_BODY_CHAR_CAP = 16000;
-export const LEAD_SUBJECT_CHAR_CAP = 199;
-export const LEAD_TEXT_CHAR_CAP = 19999;
-export const LEAD_WEBHOOK_TIMEOUT_MS = 20_000;
+export const LEAD_FROM_NAME = "Axtra Labs Website";
 
 export type TranscriptTurn = { role: "user" | "assistant"; text: string };
 
@@ -24,11 +24,14 @@ export type LeadRecord = {
 };
 
 export type LeadMail = {
-  replyTo: string;
+  to: string;
+  from: string;
+  replyTo?: string;
   subject: string;
   text: string;
 };
 
+const EMAIL_OK = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 const recentDeliveries = new Map<string, number>();
 const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
 
@@ -114,13 +117,21 @@ export function parseLeadBody(
   };
 }
 
+export function leadDestination(): string {
+  const fromEnv = process.env.LEAD_TO_EMAIL?.trim() || CONTACT_EMAIL;
+  if (headerHasInjection(fromEnv) || !EMAIL_OK.test(fromEnv)) return CONTACT_EMAIL;
+  return fromEnv.toLowerCase();
+}
+
 export function isLeadMock(): boolean {
   return process.env.LEAD_MOCK === "1" || process.env.CHAT_MOCK === "1";
 }
 
 export function isLeadConfigured(): boolean {
   if (isLeadMock()) return true;
-  return hasLeadWebhookCredentials();
+  const user = readLeadSmtpUser();
+  if (!user || headerHasInjection(user) || !EMAIL_OK.test(user)) return false;
+  return hasLeadSmtpCredentials();
 }
 
 export function formatUtcPlus7(date: Date): string {
@@ -144,7 +155,7 @@ export function shortNeed(lead: LeadRecord): string {
   return headerSafe(source, 60) || "enquiry";
 }
 
-export function buildLeadMail(lead: LeadRecord): LeadMail {
+export function buildLeadMail(lead: LeadRecord, fromAddress: string): LeadMail {
   const lines = [
     "New website chat lead",
     "",
@@ -170,17 +181,17 @@ export function buildLeadMail(lead: LeadRecord): LeadMail {
   if (truncated) {
     text = `${text.trimEnd()}\n\n[Transcript truncated]`;
   }
-  if (text.length > LEAD_TEXT_CHAR_CAP) {
-    text = `${text.slice(0, LEAD_TEXT_CHAR_CAP - 24)}\n\n[Transcript truncated]`;
-  }
 
   const contactLabel = headerSafe(lead.contact.value, 80);
-  const subject = headerSafe(`Website chat: ${shortNeed(lead)} (${contactLabel})`, LEAD_SUBJECT_CHAR_CAP);
-  return {
-    replyTo: lead.contact.kind === "email" ? lead.contact.value : "",
+  const subject = headerSafe(`Website chat: ${shortNeed(lead)} (${contactLabel})`, 140);
+  const mail: LeadMail = {
+    to: leadDestination(),
+    from: `${LEAD_FROM_NAME} <${fromAddress}>`,
     subject,
     text,
   };
+  if (lead.contact.kind === "email") mail.replyTo = lead.contact.value;
+  return mail;
 }
 
 const mockOutbox: LeadMail[] = [];
@@ -229,13 +240,13 @@ export async function deliverLead(lead: LeadRecord): Promise<{ ok: true; duplica
     return { ok: true, duplicate: true };
   }
 
-  const mail = buildLeadMail(lead);
-  if (
-    headerHasInjection(mail.subject) ||
-    headerHasInjection(mail.replyTo) ||
-    mail.subject.length > LEAD_SUBJECT_CHAR_CAP ||
-    mail.text.length > LEAD_TEXT_CHAR_CAP
-  ) {
+  const fromAddress = isLeadMock() ? "mock@axtralabs.local" : readLeadSmtpUser();
+  if (!fromAddress || headerHasInjection(fromAddress) || !EMAIL_OK.test(fromAddress)) {
+    return { ok: false, error: "Delivery failed." };
+  }
+
+  const mail = buildLeadMail(lead, fromAddress);
+  if (headerHasInjection(mail.to) || headerHasInjection(mail.subject) || (mail.replyTo && headerHasInjection(mail.replyTo))) {
     return { ok: false, error: "Delivery failed." };
   }
   if (isLeadMock()) {
@@ -244,35 +255,32 @@ export async function deliverLead(lead: LeadRecord): Promise<{ ok: true; duplica
     return { ok: true };
   }
 
-  const url = readLeadWebhookUrl();
-  const secret = readLeadWebhookSecret();
-  if (!url || !secret) return { ok: false, error: "Delivery failed." };
+  const user = readLeadSmtpUser();
+  const pass = readLeadSmtpPassword();
+  if (!user || !pass) return { ok: false, error: "Delivery failed." };
 
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        secret,
-        subject: mail.subject,
-        text: mail.text,
-        replyTo: mail.replyTo,
-      }),
-      redirect: "follow",
-      signal: AbortSignal.timeout(LEAD_WEBHOOK_TIMEOUT_MS),
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     });
-    const raw = await res.text();
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      console.error("lead_delivery_failed");
-      return { ok: false, error: "Delivery failed." };
-    }
-    if (!parsed || typeof parsed !== "object" || (parsed as { ok?: unknown }).ok !== true) {
-      console.error("lead_delivery_failed");
-      return { ok: false, error: "Delivery failed." };
-    }
+
+    await transporter.sendMail({
+      from: { name: LEAD_FROM_NAME, address: user },
+      to: mail.to,
+      replyTo: mail.replyTo,
+      subject: mail.subject,
+      text: mail.text,
+      envelope: {
+        from: user,
+        to: mail.to,
+      },
+    });
     rememberDelivery(key);
     return { ok: true };
   } catch {

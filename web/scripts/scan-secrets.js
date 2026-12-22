@@ -8,16 +8,10 @@ const bundleRoot = path.join(".next", "static");
 const forbidden = [
   /RESEND_API_KEY/,
   /LEAD_FROM_EMAIL/,
-  /LEAD_WEBHOOK_SECRET\s*=\s*['"][^'"]+['"]/,
-  /LEAD_WEBHOOK_URL\s*=\s*['"]https?:\/\/[^'"]+['"]/,
+  /LEAD_SMTP_PASSWORD\s*=\s*['"][^'"]+['"]/,
   /ANTHROPIC_API_KEY\s*=\s*['"]sk-/,
 ];
-const bundleForbidden = [
-  /LEAD_WEBHOOK_SECRET/,
-  /LEAD_WEBHOOK_URL/,
-  /ANTHROPIC_API_KEY/,
-  /sk-ant-/,
-];
+const bundleForbidden = [/LEAD_SMTP_PASSWORD/, /ANTHROPIC_API_KEY/, /LEAD_SMTP_USER/, /sk-ant-/];
 
 function walk(target, files = []) {
   if (!fs.existsSync(target)) return files;

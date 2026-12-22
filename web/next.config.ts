@@ -33,6 +33,7 @@ const longCache = [
 ];
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["nodemailer"],
   outputFileTracingIncludes: {
     "/api/chat": ["./content/**/*", "./data/architecture/**/*", "./app/page.tsx"],
   },
